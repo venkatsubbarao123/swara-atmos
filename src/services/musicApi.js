@@ -21,11 +21,11 @@ const COUNTRY_BY_LANG = {
 
 const AUDIUS_APP = 'SwaraAtmos';
 
-export async function searchAudiusFullTracks(query, language = 'All', limit = 28) {
+export async function searchAudiusFullTracks(query, language = 'All', limit = 50, offset = 0) {
   const q = String(query || '').trim().slice(0, 100);
   const url = q
-    ? `https://api.audius.co/v1/tracks/search?query=${encodeURIComponent(q)}&limit=${limit}&app_name=${AUDIUS_APP}`
-    : `https://api.audius.co/v1/tracks/trending?limit=${limit}&app_name=${AUDIUS_APP}`;
+    ? `https://api.audius.co/v1/tracks/search?query=${encodeURIComponent(q)}&limit=${limit}&offset=${offset}&app_name=${AUDIUS_APP}`
+    : `https://api.audius.co/v1/tracks/trending?limit=${limit}&offset=${offset}&app_name=${AUDIUS_APP}`;
 
   const res = await fetch(url);
   if (!res.ok) throw new Error(`Audius search failed (${res.status})`);
@@ -114,10 +114,10 @@ export async function searchItunesSongs(query, language = 'All', limit = 20) {
 /**
  * Combined search returning BOTH full-length Audius songs and official iTunes catalog songs.
  */
-export async function searchOnlineSongs(query, language = 'All') {
+export async function searchOnlineSongs(query, language = 'All', offset = 0) {
   const [audiusRes, itunesRes] = await Promise.allSettled([
-    searchAudiusFullTracks(query, language, 28),
-    searchItunesSongs(query, language, 16)
+    searchAudiusFullTracks(query, language, 50, offset),
+    offset === 0 ? searchItunesSongs(query, language, 16) : Promise.resolve([])
   ]);
 
   const fullTracks = audiusRes.status === 'fulfilled' ? audiusRes.value : [];

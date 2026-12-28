@@ -130,6 +130,33 @@ async function playTrack(track, queueList = null) {
   await engine.loadAndPlay(track);
 }
 
+async function handleTogglePlay() {
+  if (!state.currentTrack) return;
+  if (!engine.isInitialized || engine.currentTrack?.id !== state.currentTrack.id) {
+    await engine.loadAndPlay(state.currentTrack);
+    return;
+  }
+  await engine.togglePlay();
+}
+
+function handleStop() {
+  engine.stopSynth();
+  if (engine.audio) {
+    engine.audio.pause();
+    try {
+      engine.audio.currentTime = 0;
+    } catch {
+      // Ignore if media not loaded yet
+    }
+  }
+  engine.isPlaying = false;
+  state.isPlaying = false;
+  state.currentTime = 0;
+  updatePlayerBarDynamic();
+  updateProgressUI();
+  toast('Playback stopped');
+}
+
 function playAdjacent(dir = 1) {
   if (!state.queue.length) return;
   if (state.shuffle && state.queue.length > 1) {
@@ -177,21 +204,37 @@ function setSleepTimer(minutes) {
   renderAll();
 }
 
-async function performSearch(query, language = state.selectedLanguage, switchView = false) {
+async function performSearch(query, language = state.selectedLanguage, switchView = false, append = false) {
   state.searchQuery = query;
-  state.onlineLoading = true;
+  if (append) {
+    state.loadingMore = true;
+  } else {
+    state.onlineLoading = true;
+    state.fullOffset = 0;
+    state.hasMoreFull = true;
+  }
   state.onlineError = null;
   if (switchView) state.view = 'search';
   renderMain();
 
   try {
-    const res = await searchOnlineSongs(query, language);
-    state.fullTracks = res.fullTracks || [];
-    state.officialPreviews = res.officialPreviews || [];
-    state.onlineTracks = res.all || [];
+    const res = await searchOnlineSongs(query, language, state.fullOffset || 0);
+    const incomingFull = res.fullTracks || [];
+    if (append) {
+      const existing = new Set((state.fullTracks || []).map((t) => t.id));
+      const fresh = incomingFull.filter((t) => !existing.has(t.id));
+      state.fullTracks = [...(state.fullTracks || []), ...fresh];
+      state.onlineTracks = [...state.fullTracks, ...(state.officialPreviews || [])];
+    } else {
+      state.fullTracks = incomingFull;
+      state.officialPreviews = res.officialPreviews || [];
+      state.onlineTracks = res.all || [];
+    }
+    state.fullOffset = (state.fullOffset || 0) + 50;
+    state.hasMoreFull = incomingFull.length >= 25;
 
-    // On initial boot before the user plays anything, default the player to the first FULL-LENGTH song (not 30s preview)
-    if (!engine.isInitialized && (state.fullTracks.length > 0 || state.onlineTracks.length > 0) && state.currentTrack?.isShowcase) {
+    // On initial boot before the user plays anything, default the player to the first FULL-LENGTH song
+    if (!append && !engine.isInitialized && (state.fullTracks.length > 0 || state.onlineTracks.length > 0) && state.currentTrack?.isShowcase) {
       const firstReal = state.fullTracks[0] || state.officialPreviews[0];
       state.currentTrack = firstReal;
       state.duration = firstReal.duration || 180;
@@ -200,13 +243,14 @@ async function performSearch(query, language = state.selectedLanguage, switchVie
       renderPlayerBar();
     }
 
-    if (!state.onlineTracks.length) {
-      state.onlineError = 'No matching tracks returned. Try another artist or language.';
+    if (!state.fullTracks.length && !state.officialPreviews.length) {
+      state.onlineError = 'No matching tracks returned. Try another song, movie, or artist.';
     }
   } catch {
-    state.onlineError = 'Live online search could not reach Audius/iTunes right now. Drop local FLAC/WAV/MP3 files below for full-length playback.';
+    state.onlineError = 'Could not reach the online music catalog right now. Please check your connection and try again.';
   } finally {
     state.onlineLoading = false;
+    state.loadingMore = false;
     renderMain();
   }
 }
@@ -430,7 +474,8 @@ function renderMobileNav() {
   nav.innerHTML = `
     <button class="${state.view === 'discover' ? 'active' : ''}" data-mnav="discover">${ICONS.home}<span>Home</span></button>
     <button class="${state.view === 'search' ? 'active' : ''}" data-mnav="search">${ICONS.search}<span>Search</span></button>
-    <button class="${state.view === 'dsp' ? 'active' : ''}" data-mnav="dsp">${ICONS.sliders}<span>Atmos EQ</span></button>
+    <button class="${state.view === 'youtube' ? 'active' : ''}" data-mnav="youtube">${ICONS.youtube}<span>YouTube</span></button>
+    <button class="${state.view === 'dsp' ? 'active' : ''}" data-mnav="dsp">${ICONS.sliders}<span>Atmos</span></button>
     <button class="${state.view === 'library' ? 'active' : ''}" data-mnav="library">${ICONS.library}<span>Library</span></button>
   `;
   nav.querySelectorAll('[data-mnav]').forEach((btn) => {
@@ -594,11 +639,21 @@ function renderDiscoverView() {
           (LANGUAGE_SEARCH_SEEDS[state.selectedLanguage] || 'telugu') + ' full song official audio'
         )}" target="_blank" rel="noopener noreferrer">${ICONS.youtube}<span>Full Songs on YouTube</span></a>
       </div>
+      <div class="eq-preset-row">
+        ${['devara', 'pushpa', 'ar rahman', 'anirudh', 'arijit', 'sid sriram', 'thaman', 'ilaiyaraaja', 'yoasobi', 'the weeknd']
+          .map((q) => `<button class="eq-chip ${state.searchQuery.toLowerCase() === q ? 'active' : ''}" data-quick-q="${escapeHtml(q)}">${escapeHtml(q.toUpperCase())}</button>`)
+          .join('')}
+      </div>
       ${
         state.onlineLoading
-          ? `<div class="panel" style="align-items:center;padding:30px;color:var(--text-secondary)">Loading full-length ${escapeHtml(state.selectedLanguage)} songs...</div>`
+          ? `<div class="panel" style="align-items:center;padding:30px;color:var(--text-secondary)">Loading up to 50 full-length ${escapeHtml(state.selectedLanguage)} songs...</div>`
           : fullTracks.length
-            ? `<div class="track-grid">${fullTracks.slice(0, 20).map((t) => renderTrackCard(t, 'online')).join('')}</div>`
+            ? `<div class="track-grid">${fullTracks.map((t) => renderTrackCard(t, 'online')).join('')}</div>
+               ${
+                 state.hasMoreFull
+                   ? `<div style="display:flex;justify-content:center;padding-top:6px"><button class="btn-subtle" id="loadMoreFullBtn">${state.loadingMore ? 'Loading more...' : 'Load More Full Songs (+50)'}</button></div>`
+                   : ''
+               }`
             : `<div class="panel" style="padding:20px;color:var(--text-secondary)">No full-length Audius tracks matched this query — try searching another language/artist above or play full official songs in the YouTube Official tab.</div>`
       }
     </section>
@@ -664,6 +719,11 @@ function renderSearchView() {
   return `
     ${renderTopbar()}
     ${renderLangStrip()}
+    <div class="eq-preset-row">
+      ${['devara', 'pushpa', 'ar rahman', 'anirudh', 'arijit', 'sid sriram', 'thaman', 'ilaiyaraaja', 'yoasobi', 'the weeknd']
+        .map((q) => `<button class="eq-chip ${state.searchQuery.toLowerCase() === q ? 'active' : ''}" data-quick-q="${escapeHtml(q)}">${escapeHtml(q.toUpperCase())}</button>`)
+        .join('')}
+    </div>
     <section style="display:flex;flex-direction:column;gap:14px">
       <div class="section-head">
         <div>
@@ -682,7 +742,12 @@ function renderSearchView() {
         state.onlineLoading
           ? `<div class="panel" style="align-items:center;padding:36px;color:var(--text-secondary)">Searching full-length catalog...</div>`
           : visible.length
-            ? `<div class="track-list">${visible.map((t) => renderTrackRow(t, 'online')).join('')}</div>`
+            ? `<div class="track-list">${visible.map((t) => renderTrackRow(t, 'online')).join('')}</div>
+               ${
+                 state.hasMoreFull
+                   ? `<div style="display:flex;justify-content:center;padding-top:8px"><button class="btn-subtle" id="loadMoreFullBtn">${state.loadingMore ? 'Loading more...' : 'Load More Full Songs (+50)'}</button></div>`
+                   : ''
+               }`
             : `<div class="panel" style="padding:26px;color:var(--text-secondary)">${escapeHtml(state.onlineError || 'No full-length Audius tracks matched. Tap "Full Song on YouTube" above or toggle "Include 30s Previews".')}</div>`
       }
     </section>
@@ -1088,13 +1153,27 @@ function wireMainEvents(root) {
     renderMain();
   });
 
-  // Search form
+  // Quick search artist chips
+  root.querySelectorAll('[data-quick-q]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const q = btn.dataset.quickQ;
+      performSearch(q, 'All', state.view === 'search', false);
+    });
+  });
+
+  // Load more full songs (+50 pagination)
+  root.querySelector('#loadMoreFullBtn')?.addEventListener('click', () => {
+    if (state.loadingMore) return;
+    performSearch(state.searchQuery || LANGUAGE_SEARCH_SEEDS[state.selectedLanguage] || 'telugu', state.selectedLanguage, false, true);
+  });
+
+  // Search form — always searches globally across all songs
   const form = root.querySelector('#globalSearchForm');
   if (form) {
     form.addEventListener('submit', (e) => {
       e.preventDefault();
       const q = root.querySelector('#globalSearchInput').value.trim();
-      if (q) performSearch(q, state.selectedLanguage, true);
+      if (q) performSearch(q, 'All', true, false);
     });
   }
 
@@ -1110,15 +1189,15 @@ function wireMainEvents(root) {
   root.querySelectorAll('[data-lang]').forEach((btn) => {
     btn.addEventListener('click', () => {
       state.selectedLanguage = btn.dataset.lang;
-      const seed = LANGUAGE_SEARCH_SEEDS[state.selectedLanguage] || 'AR Rahman';
-      performSearch(seed, state.selectedLanguage, state.view === 'search');
+      const seed = LANGUAGE_SEARCH_SEEDS[state.selectedLanguage] || 'telugu';
+      performSearch(seed, state.selectedLanguage, state.view === 'search', false);
     });
   });
 
   // Hero buttons
   root.querySelector('#heroPlayAtmos')?.addEventListener('click', () => {
     const firstReal = (state.fullTracks && state.fullTracks[0]) || (state.officialPreviews && state.officialPreviews[0]) || CURATED_SHOWCASE_TRACKS[0];
-    const list = state.onlineTracks.length ? state.onlineTracks : CURATED_SHOWCASE_TRACKS;
+    const list = state.fullTracks.length ? state.fullTracks : state.onlineTracks.length ? state.onlineTracks : CURATED_SHOWCASE_TRACKS;
     playTrack(firstReal, list);
     state.view = 'nowplaying';
     renderAll();
@@ -1143,19 +1222,19 @@ function wireMainEvents(root) {
       const ref = el.dataset.listRef;
       const track = findTrackById(id);
       if (!track) return;
-      if (track.id === state.currentTrack?.id && state.isPlaying) {
-        engine.togglePlay();
+      if (track.id === state.currentTrack?.id) {
+        handleTogglePlay();
         return;
       }
       const list =
         ref === 'online'
-          ? state.onlineTracks
+          ? (state.showPreviews ? state.onlineTracks : state.fullTracks)
           : ref === 'local'
             ? state.localTracks
             : ref === 'showcase'
               ? CURATED_SHOWCASE_TRACKS
               : state.queue;
-      playTrack(track, list);
+      playTrack(track, list.length ? list : [track]);
     });
   });
 
@@ -1298,6 +1377,7 @@ function renderPlayerBar() {
         <button class="icon-btn ${state.shuffle ? 'active' : ''}" id="pbShuffle" title="Shuffle">${ICONS.shuffle}</button>
         <button class="icon-btn" id="pbPrev" title="Previous">${ICONS.prev}</button>
         <button class="play-main" id="pbPlay" aria-label="Play or Pause">${state.isPlaying ? ICONS.pause : ICONS.play}</button>
+        <button class="icon-btn" id="pbStop" title="Stop" aria-label="Stop">${ICONS.stop}</button>
         <button class="icon-btn" id="pbNext" title="Next">${ICONS.next}</button>
         <button class="icon-btn ${state.repeat ? 'active' : ''}" id="pbRepeat" title="Repeat">${ICONS.repeat}</button>
       </div>
@@ -1321,16 +1401,23 @@ function renderPlayerBar() {
     </div>
   `;
 
-  if (window.innerWidth <= 820) {
-    bar.querySelector('#pbPlayMobile').style.display = 'inline-flex';
-  }
+  const barImg = bar.querySelector('.pb-track img');
+  barImg?.addEventListener('error', () => {
+    if (barImg.dataset.fallbackApplied) return;
+    barImg.dataset.fallbackApplied = '1';
+    barImg.src = './assets/telugu_cinema_cover.jpg';
+  });
 
   bar.querySelector('#pbTrackOpen').addEventListener('click', () => {
     state.view = 'nowplaying';
     renderAll();
   });
-  bar.querySelector('#pbFavBtn').addEventListener('click', () => toggleFavorite(t.id));
+  bar.querySelector('#pbFavBtn').addEventListener('click', (e) => {
+    e.stopPropagation();
+    toggleFavorite(t.id);
+  });
   bar.querySelector('#pbPlay').addEventListener('click', () => handleTogglePlay());
+  bar.querySelector('#pbStop').addEventListener('click', () => handleStop());
   bar.querySelector('#pbPlayMobile').addEventListener('click', () => handleTogglePlay());
   bar.querySelector('#pbPrev').addEventListener('click', () => playAdjacent(-1));
   bar.querySelector('#pbNext').addEventListener('click', () => playAdjacent(1));

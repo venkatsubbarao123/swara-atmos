@@ -1735,9 +1735,12 @@ input[type='range'].h-slider::-webkit-slider-thumb {
     height: 60px;
     z-index: 45;
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(5, 1fr);
     background: rgba(14, 12, 16, 0.96);
     border-top: 1px solid var(--border-subtle);
+  }
+  #pbPlayMobile {
+    display: inline-flex !important;
   }
   .mobile-nav button {
     display: flex;
