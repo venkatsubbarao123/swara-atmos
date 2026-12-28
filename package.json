@@ -1,0 +1,18 @@
+{
+  "name": "swara-atmos",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Ad-free Hi-Res Spatial & Dolby Atmos Music Player with real 64-bit Web Audio DSP, 10-band EQ, live Signal Path Inspector, local FLAC/WAV playback, and multi-language music discovery.",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0 --port 5173",
+    "build": "vite build",
+    "preview": "vite preview --host 0.0.0.0 --port 4173"
+  },
+  "dependencies": {
+    "lucide": "^0.511.0"
+  },
+  "devDependencies": {
+    "vite": "^6.3.5"
+  }
+}

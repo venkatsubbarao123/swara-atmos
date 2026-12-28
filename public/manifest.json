@@ -1,0 +1,17 @@
+{
+  "name": "Swara Atmos — Hi-Res Spatial Music",
+  "short_name": "Swara Atmos",
+  "description": "Ad-free Hi-Res 192 kHz / 32-bit DSP & Dolby Atmos Spatial music player for Telugu, Tamil, Hindi, English, Japanese & more.",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#0e0c0f",
+  "theme_color": "#0e0c0f",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "./assets/dolby_spatial_hero.jpg",
+      "sizes": "512x512",
+      "type": "image/jpeg"
+    }
+  ]
+}
