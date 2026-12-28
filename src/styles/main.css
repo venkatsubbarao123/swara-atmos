@@ -1800,6 +1800,78 @@ input[type='range'].h-slider::-webkit-slider-thumb {
   color: var(--text-muted);
 }
 
+/* A-Z Alphabet Song & Artist Browser */
+.az-strip {
+  display: flex;
+  gap: 5px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+  scrollbar-width: none;
+}
+.az-strip::-webkit-scrollbar {
+  display: none;
+}
+
+.az-btn {
+  min-width: 32px;
+  height: 32px;
+  padding: 0 8px;
+  border-radius: 8px;
+  background: rgba(255, 240, 228, 0.045);
+  border: 1px solid var(--border-subtle);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  flex-shrink: 0;
+  transition: all 0.15s ease;
+}
+
+.az-btn:hover {
+  background: var(--bg-surface-hover);
+  color: var(--text-primary);
+}
+
+.az-btn.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #16110e;
+}
+
+.artist-az-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 8px;
+}
+
+.artist-az-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 12px;
+  border-radius: var(--radius-sm);
+  background: rgba(255, 240, 228, 0.032);
+  border: 1px solid var(--border-subtle);
+  font-size: 12.5px;
+  text-align: left;
+  color: var(--text-primary);
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.artist-az-btn:hover {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+
+.artist-az-btn span.letter {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--accent);
+  flex-shrink: 0;
+}
+
 @media (max-width: 1180px) {
   .eq-rack {
     grid-template-columns: repeat(5, minmax(0, 1fr));

@@ -11,7 +11,8 @@ import {
   CURATED_SHOWCASE_TRACKS,
   OFFICIAL_YOUTUBE_VIDEOS,
   MOOD_RADIOS,
-  THEME_PALETTES
+  THEME_PALETTES,
+  AZ_ARTISTS
 } from './data/catalog.js';
 import {
   searchOnlineSongs,
@@ -307,8 +308,8 @@ async function handleLocalFiles(fileList) {
   for (const file of files) {
     parsed.push(await parseLocalAudioFile(file));
   }
-  state.localTracks = [...parsed, ...state.localTracks];
-  toast(`Added ${parsed.length} full-length local track${parsed.length > 1 ? 's' : ''}`);
+  state.localTracks = [...parsed, ...state.localTracks].sort((a, b) => a.title.localeCompare(b.title));
+  toast(`Added ${parsed.length} full-length local track${parsed.length > 1 ? 's' : ''} (sorted A–Z)`);
   if (parsed.length) {
     await playTrack(parsed[0], [...parsed, ...state.queue]);
   }
@@ -366,14 +367,20 @@ function mountShell() {
     </div>
 
     <input type="file" id="localFileInput" accept="audio/*,.flac,.wav,.alac,.aiff,.ogg,.m4a,.mp3,.aac,.opus" multiple hidden />
+    <input type="file" id="localFolderInput" accept="audio/*,.flac,.wav,.alac,.aiff,.ogg,.m4a,.mp3,.aac,.opus" webkitdirectory multiple hidden />
     <div class="toast-container" id="toastContainer"></div>
   `;
 
-  // File input wiring
+  // File & folder input wiring
   const fileInput = document.getElementById('localFileInput');
   fileInput.addEventListener('change', (e) => {
     handleLocalFiles(e.target.files);
     fileInput.value = '';
+  });
+  const folderInput = document.getElementById('localFolderInput');
+  folderInput.addEventListener('change', (e) => {
+    handleLocalFiles(e.target.files);
+    folderInput.value = '';
   });
 
   // Signal path backdrop close
@@ -775,10 +782,38 @@ function renderSearchView() {
   const fullTracks = state.fullTracks || [];
   const officialPreviews = state.officialPreviews || [];
   const visible = state.showPreviews ? [...fullTracks, ...officialPreviews] : fullTracks;
+  const letters = ['All', ...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('')];
+  const curLetter = state.activeLetter || 'All';
+  const filteredArtists = curLetter === 'All' ? AZ_ARTISTS : AZ_ARTISTS.filter((a) => a.letter === curLetter);
 
   return `
     ${renderTopbar()}
     ${renderLangStrip()}
+    <div class="az-strip" role="tablist" aria-label="Browse A to Z">
+      ${letters
+        .map((l) => `<button class="az-btn ${curLetter === l ? 'active' : ''}" data-az-letter="${l}">${l}</button>`)
+        .join('')}
+    </div>
+    <section style="display:flex;flex-direction:column;gap:10px">
+      <div class="section-head">
+        <div>
+          <h3>A–Z Artists Directory (${curLetter})</h3>
+          <div class="section-sub">Tap any artist to search full songs — or click YouTube Official for copyrighted movie albums</div>
+        </div>
+      </div>
+      <div class="artist-az-grid">
+        ${filteredArtists
+          .map(
+            (a) => `
+          <button class="artist-az-btn" data-az-artist="${escapeHtml(a.name)}">
+            <span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(a.name)}</span>
+            <span class="letter">${a.letter}</span>
+          </button>
+        `
+          )
+          .join('')}
+      </div>
+    </section>
     <div class="eq-preset-row">
       ${['devara', 'pushpa', 'ar rahman', 'anirudh', 'arijit', 'sid sriram', 'thaman', 'ilaiyaraaja', 'yoasobi', 'the weeknd']
         .map((q) => `<button class="eq-chip ${state.searchQuery.toLowerCase() === q ? 'active' : ''}" data-quick-q="${escapeHtml(q)}">${escapeHtml(q.toUpperCase())}</button>`)
@@ -1072,7 +1107,10 @@ function renderLibraryView() {
         <h4>Your Local Hi-Res Lossless Library (${state.localTracks.length})</h4>
         <p>Import your legally owned FLAC, WAV, ALAC, MP3, M4A or OGG albums for full-length ad-free Dolby Atmos playback.</p>
       </div>
-      <button class="btn-primary" id="dropzoneBrowseBtn">${ICONS.upload}<span>Import Audio Files</span></button>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn-primary" id="dropzoneBrowseBtn">${ICONS.upload}<span>Import Audio Files</span></button>
+        <button class="btn-subtle" id="importFolderBtn">${ICONS.library}<span>Import Whole Folder (A–Z)</span></button>
+      </div>
     </section>
 
     ${
@@ -1291,6 +1329,28 @@ function wireMainEvents(root) {
     state.activeYtId = id;
     toast('Loaded official YouTube video in privacy-enhanced player.');
     renderMain();
+  });
+
+  // A-Z Alphabet browser & Artist directory
+  root.querySelectorAll('[data-az-letter]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const l = btn.dataset.azLetter;
+      state.activeLetter = l;
+      if (l === 'All') {
+        renderMain();
+      } else {
+        const match = AZ_ARTISTS.find((a) => a.letter === l);
+        performSearch(match ? match.name : l, 'All', true, false);
+      }
+    });
+  });
+  root.querySelectorAll('[data-az-artist]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      performSearch(btn.dataset.azArtist, 'All', true, false);
+    });
+  });
+  root.querySelector('#importFolderBtn')?.addEventListener('click', () => {
+    document.getElementById('localFolderInput')?.click();
   });
 
   // Quick search artist chips

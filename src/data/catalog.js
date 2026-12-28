@@ -98,6 +98,36 @@ export const OFFICIAL_YOUTUBE_VIDEOS = [
   }
 ];
 
+export const AZ_ARTISTS = [
+  { letter: 'A', name: 'A.R. Rahman', lang: 'Telugu/Tamil/Hindi' },
+  { letter: 'A', name: 'Anirudh Ravichander', lang: 'Telugu/Tamil' },
+  { letter: 'A', name: 'Arijit Singh', lang: 'Hindi' },
+  { letter: 'B', name: 'Billie Eilish', lang: 'English' },
+  { letter: 'C', name: 'Coldplay', lang: 'English' },
+  { letter: 'D', name: 'Devi Sri Prasad', lang: 'Telugu' },
+  { letter: 'E', name: 'Ed Sheeran', lang: 'English' },
+  { letter: 'G', name: 'Ghantasala', lang: 'Telugu' },
+  { letter: 'H', name: 'Hans Zimmer', lang: 'English' },
+  { letter: 'I', name: 'Ilaiyaraaja', lang: 'Telugu/Tamil' },
+  { letter: 'J', name: 'Joe Hisaishi', lang: 'Japanese' },
+  { letter: 'K', name: 'K.S. Chithra', lang: 'Telugu/Malayalam' },
+  { letter: 'L', name: 'Lata Mangeshkar', lang: 'Hindi' },
+  { letter: 'M', name: 'M.M. Keeravani', lang: 'Telugu' },
+  { letter: 'N', name: 'Neha Kakkar', lang: 'Hindi' },
+  { letter: 'P', name: 'Pritam', lang: 'Hindi' },
+  { letter: 'R', name: 'Radwimps', lang: 'Japanese' },
+  { letter: 'S', name: 'S.P. Balasubrahmanyam', lang: 'Telugu/Tamil' },
+  { letter: 'S', name: 'Sid Sriram', lang: 'Telugu/Tamil' },
+  { letter: 'S', name: 'Shreya Ghoshal', lang: 'Hindi/Telugu' },
+  { letter: 'T', name: 'S.S. Thaman', lang: 'Telugu' },
+  { letter: 'U', name: 'Udit Narayan', lang: 'Hindi' },
+  { letter: 'V', name: 'Vidyasagar', lang: 'Tamil/Malayalam' },
+  { letter: 'W', name: 'The Weeknd', lang: 'English' },
+  { letter: 'Y', name: 'YOASOBI', lang: 'Japanese' },
+  { letter: 'Y', name: 'Yuvan Shankar Raja', lang: 'Tamil/Telugu' },
+  { letter: 'Z', name: 'Zayn', lang: 'English' }
+];
+
 // Kept only for explicit DSP speaker calibration button inside EQ & Dolby Atmos studio (never listed as songs)
 export const CURATED_SHOWCASE_TRACKS = [
   {
