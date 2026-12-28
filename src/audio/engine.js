@@ -10,8 +10,8 @@
  *  - Dual input: HTML5 Audio (stream + local FLAC/WAV/MP3/M4A/OGG) + built-in Hi-Res Studio Synth fallback
  */
 
-export const EQ_FREQUENCIES = [32, 64, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
-export const EQ_LABELS = ['32', '64', '125', '250', '500', '1k', '2k', '4k', '8k', '16k'];
+export const EQ_FREQUENCIES = [25, 40, 63, 100, 160, 250, 400, 630, 1000, 1600, 2500, 4000, 6300, 10000, 16000];
+export const EQ_LABELS = ['25', '40', '63', '100', '160', '250', '400', '630', '1k', '1.6k', '2.5k', '4k', '6.3k', '10k', '16k'];
 
 export const QUALITY_TIERS = [
   {
@@ -24,7 +24,7 @@ export const QUALITY_TIERS = [
     resamplerLabel: 'Sinc-256 Oversampling',
     description: 'Maximum studio master fidelity with Float64 internal precision & exclusive path target.',
     fidelityBase: 99,
-    dspBase: 94,
+    dspBase: 95,
     bufferMs: 18,
     latencyTargetMs: 14
   },
@@ -38,7 +38,7 @@ export const QUALITY_TIERS = [
     resamplerLabel: 'Linear-Phase 128',
     description: 'Mastering-grade dynamic range preserving subtle Indian classical & orchestral tails.',
     fidelityBase: 95,
-    dspBase: 89,
+    dspBase: 90,
     bufferMs: 24,
     latencyTargetMs: 22
   },
@@ -64,7 +64,7 @@ export const QUALITY_TIERS = [
     bitDepthLabel: '16 bit',
     bitrateLabel: '1,411 kbps',
     resamplerLabel: 'Bit-Exact Reference',
-    description: 'Clean uncompressed reference playback matching the screenshot baseline source.',
+    description: 'Clean uncompressed reference playback.',
     fidelityBase: 82,
     dspBase: 64,
     bufferMs: 40,
@@ -78,7 +78,7 @@ export const QUALITY_TIERS = [
     bitDepthLabel: '16 bit',
     bitrateLabel: '320 kbps',
     resamplerLabel: 'Standard Shared',
-    description: 'Smooth low-data streaming for mobile networks with ad-free playback.',
+    description: 'Smooth low-data streaming for mobile networks.',
     fidelityBase: 71,
     dspBase: 48,
     bufferMs: 50,
@@ -87,15 +87,21 @@ export const QUALITY_TIERS = [
 ];
 
 export const EQ_PRESETS = {
-  flat: { name: 'Flat (Reference)', bands: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0], subBass: 0, air: 0, warmth: 0 },
-  dolby_cinema: { name: 'Dolby Atmos Cinema', bands: [4, 3.5, 1.5, 0, -0.5, 0.5, 2, 3, 4, 3.5], subBass: 3.5, air: 3, warmth: 25 },
-  telugu_vocal: { name: 'Telugu / Tamil Vocal', bands: [1.5, 2, 1, 0, 1.5, 2.5, 3, 2, 2.5, 2], subBass: 1.5, air: 2.5, warmth: 35 },
-  studio_master: { name: 'Studio Mastering', bands: [1, 0.8, 0.2, 0, 0, 0.5, 1, 1.5, 2, 2.5], subBass: 1, air: 2, warmth: 15 },
-  deep_bass: { name: 'Deep Sub-Bass', bands: [6, 5.5, 4, 1.5, 0, 0, 0.5, 1, 1.5, 1], subBass: 5.5, air: 1, warmth: 30 },
-  jp_crisp: { name: 'Japanese Crisp Air', bands: [2, 1.5, 0, -0.5, 0, 1.5, 2.5, 3.5, 4.5, 4], subBass: 1.5, air: 4, warmth: 10 },
-  acoustic: { name: 'Acoustic Classical', bands: [2, 1.5, 0.5, 0, 0.5, 1, 1.5, 2.5, 3, 2.5], subBass: 1, air: 3, warmth: 20 },
-  late_night: { name: 'Late Night Velvet', bands: [2.5, 2, 1, 0, -0.5, -0.5, 0.5, 1, 1.5, 1], subBass: 2, air: 1.5, warmth: 45 },
-  edm_punch: { name: 'EDM / Synth Punch', bands: [5, 4, 2, -1, -0.5, 0.5, 2, 3, 4, 3.5], subBass: 4.5, air: 3, warmth: 20 }
+  flat: { name: 'Flat Reference', category: 'Studio', bands: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], subBass: 0, air: 0, warmth: 0 },
+  dolby_cinema: { name: 'Dolby Atmos Cinema', category: 'Spatial', bands: [4, 4, 3.5, 2, 1, 0, -0.5, 0, 0.5, 1.5, 2.5, 3, 3.5, 4, 3.5], subBass: 3.5, air: 3, warmth: 25 },
+  harman_2019: { name: 'AutoEQ: Harman 2019', category: 'AutoEQ', bands: [4.5, 4, 3, 1.5, 0, -0.5, -0.5, 0, 0.5, 1.5, 2.5, 3, 2, 1, 0.5], subBass: 2.5, air: 1.5, warmth: 15 },
+  sony_xm5: { name: 'AutoEQ: Sony WH-1000XM5', category: 'AutoEQ', bands: [1, -1, -2.5, -3, -2, -1, 0.5, 1, 1.5, 2, 2.5, 3, 2.5, 1.5, 2], subBass: 0.5, air: 2, warmth: 10 },
+  airpods_pro2: { name: 'AutoEQ: AirPods Pro 2', category: 'AutoEQ', bands: [1.5, 1, 0.5, 0, -0.5, -0.5, 0, 0.5, 0.5, 1, 1.5, 2, 1.5, 1, 1.5], subBass: 1, air: 1.5, warmth: 12 },
+  galaxy_buds2p: { name: 'AutoEQ: Galaxy Buds2 Pro', category: 'AutoEQ', bands: [2, 1.5, 1, 0, -1, -0.5, 0, 0.5, 0.5, 0, -1, -2, -0.5, 1, 1.5], subBass: 1.5, air: 1, warmth: 15 },
+  hd650: { name: 'AutoEQ: Sennheiser HD 650', category: 'AutoEQ', bands: [5, 4.5, 3, 1.5, 0, -0.5, -0.5, 0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5], subBass: 3, air: 2.5, warmth: 20 },
+  m50x: { name: 'AutoEQ: Audio-Technica M50x', category: 'AutoEQ', bands: [2, 1, -1, -2, -1.5, -0.5, 1, 1.5, 1.5, 1, 0.5, -1, -1.5, 0.5, 1.5], subBass: 1, air: 1.5, warmth: 10 },
+  moondrop: { name: 'AutoEQ: Moondrop IEM', category: 'AutoEQ', bands: [3, 2.5, 2, 1, 0, 0, 0, 0.5, 1, 1, 0.5, 0, 1, 2, 2.5], subBass: 2, air: 2, warmth: 18 },
+  telugu_vocal: { name: 'Telugu / Tamil Vocal', category: 'Regional', bands: [1.5, 2, 2, 1, 0.5, 0, 0.5, 1.5, 2.5, 3, 3, 2.5, 2, 2.5, 2], subBass: 1.5, air: 2.5, warmth: 35 },
+  deep_bass: { name: 'Deep Sub-Bass', category: 'Genre', bands: [6, 6, 5.5, 4.5, 2.5, 1, 0, 0, 0, 0.5, 1, 1.5, 1.5, 1.5, 1], subBass: 5.5, air: 1, warmth: 30 },
+  jp_crisp: { name: 'Japanese Crisp Air', category: 'Regional', bands: [2, 1.5, 1, 0, -0.5, -0.5, 0, 0.5, 1.5, 2, 3, 3.5, 4.5, 4.5, 4], subBass: 1.5, air: 4, warmth: 10 },
+  acoustic: { name: 'Acoustic Classical', category: 'Genre', bands: [2, 1.8, 1.5, 0.5, 0, 0, 0.5, 0.8, 1, 1.5, 2, 2.5, 3, 2.8, 2.5], subBass: 1, air: 3, warmth: 20 },
+  late_night: { name: 'Late Night Velvet', category: 'Mood', bands: [2.5, 2.5, 2, 1, 0, -0.5, -0.5, -0.5, -0.5, 0.5, 1, 1.5, 1.5, 1.2, 1], subBass: 2, air: 1.5, warmth: 45 },
+  edm_punch: { name: 'EDM / Workout Punch', category: 'Genre', bands: [5.5, 5, 4, 2, 0.5, -1, -0.5, 0, 0.5, 1.5, 2.5, 3, 3.5, 4, 3.5], subBass: 4.5, air: 3, warmth: 20 }
 };
 
 function makeWarmthCurve(amount) {
@@ -167,6 +173,9 @@ export class SwaraAudioEngine {
       directOutput: true,
       crossfadeSec: 3.0,
       replayGain: true,
+      tempo: 1.0,
+      preservesPitch: true,
+      lufsTarget: -14,
       exclusiveEndpoint: 'Verified • Float64'
     };
 
@@ -514,6 +523,11 @@ export class SwaraAudioEngine {
     // Master Volume
     const vol = s.muted ? 0 : s.volume;
     this.masterGain.gain.setTargetAtTime(vol, now, 0.03);
+
+    // Real-time Tempo & Pitch Preserve on HTML5 AudioElement
+    const rate = Math.max(0.5, Math.min(2.0, Number(s.tempo) || 1.0));
+    this.audio.playbackRate = rate;
+    if ('preservesPitch' in this.audio) this.audio.preservesPitch = !!s.preservesPitch;
   }
 
   updateHeadTracking() {
@@ -535,6 +549,11 @@ export class SwaraAudioEngine {
 
   updateSettings(partial) {
     Object.assign(this.settings, partial);
+    // Migrate legacy 10-band saved EQ arrays cleanly to 15 bands
+    if (!Array.isArray(this.settings.eqBands) || this.settings.eqBands.length !== EQ_FREQUENCIES.length) {
+      const preset = EQ_PRESETS[this.settings.eqPreset] || EQ_PRESETS.dolby_cinema;
+      this.settings.eqBands = [...preset.bands];
+    }
     if (this.isInitialized) this.applyAllSettings();
     this.emit('settings', { ...this.settings });
   }

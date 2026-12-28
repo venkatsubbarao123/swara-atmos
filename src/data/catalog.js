@@ -28,6 +28,25 @@ export const LANGUAGE_SEARCH_SEEDS = {
   Korean: 'kpop'
 };
 
+export const MOOD_RADIOS = [
+  { id: 'rad-te-hits', title: 'Telugu Energy', subtitle: 'Mass & Cinema Full Songs', query: 'telugu', color: '#3b241d' },
+  { id: 'rad-ta-chill', title: 'Tamil Melody', subtitle: 'Coastal Acoustic & Film', query: 'tamil', color: '#1b2b36' },
+  { id: 'rad-hi-mix', title: 'Bollywood Radio', subtitle: 'Full Hindi Hits & Classics', query: 'bollywood', color: '#362619' },
+  { id: 'rad-night', title: 'Late Night Lo-Fi', subtitle: 'Chill Rain & Midnight Beats', query: 'lofi chill', color: '#1e2130' },
+  { id: 'rad-workout', title: 'Workout Bass', subtitle: 'High-Energy Sub-Bass Mix', query: 'trap workout', color: '#2b1c24' },
+  { id: 'rad-jp', title: 'Tokyo Vibes', subtitle: 'Japanese Pop & Anime', query: 'japanese', color: '#23202d' },
+  { id: 'rad-classical', title: 'Classical Calm', subtitle: 'Sitar, Piano & Strings', query: 'classical piano', color: '#26231a' },
+  { id: 'rad-trending', title: 'Trending Global', subtitle: 'Top Full Tracks Right Now', query: '', color: '#192a25' }
+];
+
+export const THEME_PALETTES = [
+  { id: 'copper', name: 'Obsidian Copper', bg: '#0f0d10', accent: '#e5b89e', strong: '#f0ccb7', soft: 'rgba(229, 184, 158, 0.14)' },
+  { id: 'amoled', name: 'Pure AMOLED Black', bg: '#000000', accent: '#e5b89e', strong: '#f7dfd0', soft: 'rgba(229, 184, 158, 0.16)' },
+  { id: 'emerald', name: 'Emerald Studio', bg: '#0b100e', accent: '#7bd6a8', strong: '#a6e8c6', soft: 'rgba(123, 214, 168, 0.14)' },
+  { id: 'ocean', name: 'Ocean Hi-Fi', bg: '#0a0f14', accent: '#82c4f5', strong: '#b5dcf9', soft: 'rgba(130, 196, 245, 0.14)' },
+  { id: 'rose', name: 'Rose Silk', bg: '#120d10', accent: '#eba6bc', strong: '#f5ccd9', soft: 'rgba(235, 166, 188, 0.14)' }
+];
+
 export const OFFICIAL_YOUTUBE_VIDEOS = [
   {
     id: '5vsOv_bcnhs',

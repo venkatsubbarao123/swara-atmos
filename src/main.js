@@ -9,13 +9,19 @@ import {
   LANGUAGES,
   LANGUAGE_SEARCH_SEEDS,
   CURATED_SHOWCASE_TRACKS,
-  OFFICIAL_YOUTUBE_VIDEOS
+  OFFICIAL_YOUTUBE_VIDEOS,
+  MOOD_RADIOS,
+  THEME_PALETTES
 } from './data/catalog.js';
 import {
   searchOnlineSongs,
   parseLocalAudioFile,
   formatTime
 } from './services/musicApi.js';
+import {
+  fetchSyncedLyrics,
+  exportLyricsQuoteCard
+} from './services/lyricsApi.js';
 import {
   escapeHtml,
   safeUrl,
@@ -75,18 +81,34 @@ const state = {
   repeat: false,
   activeYtId: OFFICIAL_YOUTUBE_VIDEOS[0].id,
   showPreviews: false,
+  theme: persisted.theme || 'copper',
+  activeLyrics: null,
+  lyricsSynced: false,
+  lyricsSource: '',
   signalSheetOpen: false,
   sleepTimerMin: 0,
   sleepTimeoutId: null,
   toasts: []
 };
 
+function applyTheme(themeId) {
+  const pal = THEME_PALETTES.find((p) => p.id === themeId) || THEME_PALETTES[0];
+  state.theme = pal.id;
+  const r = document.documentElement.style;
+  r.setProperty('--bg-obsidian', pal.bg);
+  r.setProperty('--accent', pal.accent);
+  r.setProperty('--accent-strong', pal.strong);
+  r.setProperty('--accent-soft', pal.soft);
+  persistState();
+}
+
 function persistState() {
   savePersisted({
     favorites: Array.from(state.favorites),
     recentIds: state.recentIds.slice(0, 20),
     playlists: state.playlists,
-    settings: engine.settings
+    settings: engine.settings,
+    theme: state.theme
   });
 }
 
@@ -113,6 +135,23 @@ function getYoutubeSearchUrl(track) {
   return `https://www.youtube.com/results?search_query=${encodeURIComponent(q)}`;
 }
 
+async function loadLyricsForCurrent(track) {
+  state.activeLyrics = track.lyrics || [{ t: 0, text: `${track.title} — ${track.artist}` }];
+  state.lyricsSynced = false;
+  state.lyricsSource = 'Searching LRCLIB...';
+  if (state.view === 'nowplaying') renderMain();
+  const res = await fetchSyncedLyrics(track);
+  if (state.currentTrack?.id !== track.id) return;
+  if (res.lines && res.lines.length) {
+    state.activeLyrics = res.lines;
+    state.lyricsSynced = res.synced;
+    state.lyricsSource = res.source || 'LRCLIB';
+  } else {
+    state.lyricsSource = 'Track Info';
+  }
+  if (state.view === 'nowplaying') renderMain();
+}
+
 async function playTrack(track, queueList = null) {
   if (!track) return;
   if (queueList && queueList.length) state.queue = [...queueList];
@@ -127,6 +166,7 @@ async function playTrack(track, queueList = null) {
 
   updateAmbient();
   renderAll();
+  loadLyricsForCurrent(track);
   await engine.loadAndPlay(track);
 }
 
@@ -373,6 +413,7 @@ function mountShell() {
     }
   });
 
+  applyTheme(state.theme);
   updateAmbient();
   renderAll();
   // Warm up live multi-language discovery quietly on boot
@@ -629,6 +670,25 @@ function renderDiscoverView() {
 
     ${renderLangStrip()}
 
+    <section style="display:flex;flex-direction:column;gap:12px">
+      <div class="section-head">
+        <div>
+          <h3>Mood Radios &amp; Smart Recommendations</h3>
+          <div class="section-sub">One-tap full-length radio queues tailored to your vibe</div>
+        </div>
+      </div>
+      <div class="mood-grid">
+        ${MOOD_RADIOS.map(
+          (m) => `
+          <button class="mood-card" data-mood-q="${escapeHtml(m.query)}" data-mood-name="${escapeHtml(m.title)}" style="background:linear-gradient(135deg,${m.color} 0%,rgba(16,14,18,0.92) 100%)">
+            <strong>${escapeHtml(m.title)}</strong>
+            <small>${escapeHtml(m.subtitle)}</small>
+          </button>
+        `
+        ).join('')}
+      </div>
+    </section>
+
     <section style="display:flex;flex-direction:column;gap:14px">
       <div class="section-head">
         <div>
@@ -758,12 +818,17 @@ function renderNowPlayingView() {
   const t = state.currentTrack || CURATED_SHOWCASE_TRACKS[0];
   const snap = engine.getSignalPathSnapshot();
   const fav = state.favorites.has(t.id);
-  const lyrics = t.lyrics || [{ t: 0, text: `${t.title} — ${t.artist}` }];
+  const lyrics = state.activeLyrics || t.lyrics || [{ t: 0, text: `${t.title} — ${t.artist}` }];
+  const recs = (state.fullTracks || []).filter((x) => x.id !== t.id).slice(0, 6);
 
   return `
     ${renderTopbar()}
     <section class="now-playing-grid">
       <div class="np-art-card">
+        <div class="seg-group" style="grid-template-columns:1fr 1fr">
+          <button class="seg-btn active" id="npModeSong">Song (Hi-Res DSP)</button>
+          <button class="seg-btn" id="npModeVideo">Official Video</button>
+        </div>
         <div class="np-art-frame">
           <img src="${escapeHtml(t.artwork)}" alt="${escapeHtml(t.title)}" />
         </div>
@@ -777,12 +842,12 @@ function renderNowPlayingView() {
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
           <button class="btn-primary" id="npTogglePlay">${state.isPlaying ? ICONS.pause : ICONS.play}<span>${state.isPlaying ? 'Pause' : 'Play'}</span></button>
+          <button class="btn-subtle" id="npStopBtn">${ICONS.stop}<span>Stop</span></button>
           <button class="btn-subtle" id="npSignalBtn">${ICONS.activity}<span>Signal Path (${snap.fidelity})</span></button>
-          <a class="btn-subtle" href="${getYoutubeSearchUrl(t)}" target="_blank" rel="noopener noreferrer">${ICONS.youtube}<span>YouTube</span></a>
         </div>
       </div>
 
-      <div style="display:flex;flex-direction:column;gap:18px">
+      <div style="display:flex;flex-direction:column;gap:18px;min-width:0">
         <div class="visualizer-panel">
           <div class="vis-head">
             <span>REAL-TIME FFT SPECTRUM · ${escapeHtml(snap.tier.sampleRateLabel)} / ${escapeHtml(snap.tier.bitDepthLabel)}</span>
@@ -795,11 +860,14 @@ function renderNowPlayingView() {
         </div>
 
         <div class="lyrics-box">
-          <div class="section-head">
-            <h3>Lyrics &amp; Spatial Notes</h3>
-            <span class="section-sub">${escapeHtml(t.language)} · Multilingual Font Engine</span>
+          <div class="section-head" style="flex-wrap:wrap">
+            <div>
+              <h3>Synced Lyrics</h3>
+              <span class="section-sub">${state.lyricsSynced ? 'LRCLIB Millisecond Sync — click any line to seek' : escapeHtml(state.lyricsSource || 'Multilingual Lyrics')}</span>
+            </div>
+            <button class="btn-subtle" id="exportQuoteBtn">Export Quote Card</button>
           </div>
-          <div id="lyricsContainer" style="display:flex;flex-direction:column;gap:12px">
+          <div id="lyricsContainer" class="lyrics-scroll" style="display:flex;flex-direction:column;gap:8px">
             ${lyrics
               .map(
                 (line, idx) =>
@@ -810,6 +878,20 @@ function renderNowPlayingView() {
         </div>
       </div>
     </section>
+
+    ${
+      recs.length
+        ? `<section style="display:flex;flex-direction:column;gap:12px">
+            <div class="section-head">
+              <div>
+                <h3>Recommended Next (Full Songs)</h3>
+                <div class="section-sub">Auto-picked from your active queue &amp; mood radio</div>
+              </div>
+            </div>
+            <div class="track-grid">${recs.map((r) => renderTrackCard(r, 'online')).join('')}</div>
+          </section>`
+        : ''
+    }
   `;
 }
 
@@ -845,8 +927,8 @@ function renderDspView() {
       <section class="panel">
         <div class="panel-header">
           <div>
-            <h3>10-Band Graphic Equalizer</h3>
-            <div class="section-sub">Real-time BiquadFilterNode chain with auto-headroom clip protection</div>
+            <h3>15-Band AutoEQ Equalizer</h3>
+            <div class="section-sub">Sony XM5, AirPods Pro 2, Galaxy Buds2 Pro, HD 650, Harman 2019 &amp; regional curves</div>
           </div>
           <button class="switch ${s.eqEnabled ? 'on' : ''}" id="eqEnabledSwitch" aria-label="Toggle Equalizer"></button>
         </div>
@@ -946,8 +1028,37 @@ function renderDspView() {
             <button class="seg-btn ${s.dynamicRange === 'night' ? 'active' : ''}" data-dr="night">Night</button>
           </div>
         </div>
+
+        <div class="control-row">
+          <div class="control-row-head"><span>Tempo / Playback Speed</span><span class="val" id="valTempo">${(s.tempo || 1).toFixed(2)}×</span></div>
+          <input type="range" min="0.5" max="2.0" step="0.05" value="${s.tempo || 1}" class="h-slider" id="tempoSlider" />
+        </div>
+
+        <div class="toggle-row">
+          <div class="toggle-label"><strong>Preserve Vocal Pitch</strong><small>Keep natural voice pitch while changing tempo</small></div>
+          <button class="switch ${s.preservesPitch !== false ? 'on' : ''}" id="pitchSwitch"></button>
+        </div>
       </section>
     </div>
+
+    <section class="panel">
+      <div class="panel-header">
+        <div>
+          <h3>Theme &amp; Liquid Glass Palette</h3>
+          <div class="section-sub">Instant Material 3 expressive colors &amp; Pure AMOLED Black mode</div>
+        </div>
+      </div>
+      <div class="theme-row">
+        ${THEME_PALETTES.map(
+          (p) => `
+          <button class="theme-swatch ${state.theme === p.id ? 'active' : ''}" data-theme-id="${p.id}">
+            <span class="dot" style="background:${p.accent}"></span>
+            <span>${escapeHtml(p.name)}</span>
+          </button>
+        `
+        ).join('')}
+      </div>
+    </section>
   `;
 }
 
@@ -972,6 +1083,35 @@ function renderLibraryView() {
           </section>`
         : ''
     }
+
+    <section style="display:flex;flex-direction:column;gap:12px">
+      <div class="section-head" style="flex-wrap:wrap">
+        <div>
+          <h3>Your Playlists (${state.playlists.length})</h3>
+          <div class="section-sub">Create custom playlists saved locally on your device</div>
+        </div>
+        <form id="createPlaylistForm" style="display:flex;gap:8px;flex-wrap:wrap">
+          <input id="newPlaylistName" class="yt-input" style="min-width:170px;padding:7px 14px" type="text" placeholder="New playlist name..." maxlength="40" />
+          <button class="btn-subtle" type="submit">${ICONS.plus}<span>Create</span></button>
+        </form>
+      </div>
+      <div class="playlist-grid">
+        ${state.playlists
+          .map(
+            (pl) => `
+          <div class="playlist-card">
+            <h4>${escapeHtml(pl.name)}</h4>
+            <small>${(pl.trackIds || []).length} songs saved</small>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px">
+              <button class="btn-subtle" style="padding:6px 12px;font-size:11.5px" data-pl-play="${escapeHtml(pl.id)}">Play</button>
+              <button class="btn-subtle" style="padding:6px 12px;font-size:11.5px" data-pl-add="${escapeHtml(pl.id)}">+ Current Song</button>
+            </div>
+          </div>
+        `
+          )
+          .join('')}
+      </div>
+    </section>
 
     <section style="display:flex;flex-direction:column;gap:10px">
       <div class="section-head">
@@ -1266,9 +1406,98 @@ function wireMainEvents(root) {
 
   // Now playing view buttons
   root.querySelector('#npTogglePlay')?.addEventListener('click', () => handleTogglePlay());
+  root.querySelector('#npStopBtn')?.addEventListener('click', () => handleStop());
   root.querySelector('#npSignalBtn')?.addEventListener('click', () => {
     state.signalSheetOpen = true;
     renderSignalSheet();
+  });
+  root.querySelector('#npModeVideo')?.addEventListener('click', () => {
+    if (state.isPlaying) engine.togglePlay();
+    state.view = 'youtube';
+    renderAll();
+  });
+
+  // Clickable millisecond-synced lyrics -> seek directly to line timestamp
+  root.querySelectorAll('#lyricsContainer .lyric-line').forEach((el) => {
+    el.addEventListener('click', () => {
+      const t = Number(el.dataset.lyricT || 0);
+      if (isFinite(t)) engine.seek(t);
+    });
+  });
+
+  // Export aesthetic Lyrics Quote Card PNG
+  root.querySelector('#exportQuoteBtn')?.addEventListener('click', () => {
+    const lines = state.activeLyrics || state.currentTrack?.lyrics || [];
+    const activeEl = root.querySelector('#lyricsContainer .lyric-line.active');
+    const activeText = activeEl?.textContent || state.currentTrack?.title || '';
+    const idx = lines.findIndex((l) => l.text === activeText);
+    const nextText = idx >= 0 && lines[idx + 1] ? lines[idx + 1].text : '';
+    exportLyricsQuoteCard(state.currentTrack, activeText, nextText);
+    toast('Downloaded aesthetic Lyrics Quote Card (PNG).');
+  });
+
+  // Mood Radios -> launch full-length radio queue & play
+  root.querySelectorAll('[data-mood-q]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const q = btn.dataset.moodQ;
+      const name = btn.dataset.moodName || 'Radio';
+      toast(`Tuning into ${name}...`);
+      await performSearch(q, 'All', false, false);
+      if (state.fullTracks && state.fullTracks.length) {
+        playTrack(state.fullTracks[0], state.fullTracks);
+      }
+    });
+  });
+
+  // Theme palette swatches (Obsidian Copper / Pure AMOLED Black / Emerald / Ocean / Rose)
+  root.querySelectorAll('[data-theme-id]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      applyTheme(btn.dataset.themeId);
+      renderMain();
+      toast(`Theme switched to ${btn.textContent.trim()}`);
+    });
+  });
+
+  // Custom Playlists create / play / add current song
+  root.querySelector('#createPlaylistForm')?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const input = root.querySelector('#newPlaylistName');
+    const name = input?.value.trim().slice(0, 40);
+    if (!name) return;
+    state.playlists.unshift({
+      id: `pl-${Date.now()}`,
+      name,
+      trackIds: state.currentTrack ? [state.currentTrack.id] : []
+    });
+    persistState();
+    toast(`Created playlist “${name}”`);
+    renderMain();
+  });
+  root.querySelectorAll('[data-pl-add]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const pl = state.playlists.find((p) => p.id === btn.dataset.plAdd);
+      if (!pl || !state.currentTrack) return;
+      if (!pl.trackIds.includes(state.currentTrack.id)) {
+        pl.trackIds.push(state.currentTrack.id);
+        persistState();
+        toast(`Added “${state.currentTrack.title}” to ${pl.name}`);
+        renderMain();
+      } else {
+        toast(`Already in ${pl.name}`);
+      }
+    });
+  });
+  root.querySelectorAll('[data-pl-play]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const pl = state.playlists.find((p) => p.id === btn.dataset.plPlay);
+      if (!pl) return;
+      const tracks = pl.trackIds.map(findTrackById).filter(Boolean);
+      if (!tracks.length) {
+        toast('Add songs to this playlist first.');
+        return;
+      }
+      playTrack(tracks[0], tracks);
+    });
   });
 
   // DSP view events
@@ -1321,6 +1550,12 @@ function wireMainEvents(root) {
   bindSlider('roomSlider', 'roomSize', 'valRoom', (v) => `${v}%`);
   bindSlider('vocalSlider', 'vocalFocus', 'valVocal', (v) => `+${v.toFixed(1)} dB`);
   bindSlider('crossfadeSlider', 'crossfadeSec', 'valCrossfade', (v) => `${v.toFixed(1)} s`);
+  bindSlider('tempoSlider', 'tempo', 'valTempo', (v) => `${v.toFixed(2)}×`);
+
+  root.querySelector('#pitchSwitch')?.addEventListener('click', () => {
+    engine.updateSettings({ preservesPitch: !(engine.settings.preservesPitch !== false) });
+    renderAll();
+  });
 
   root.querySelectorAll('[data-spatial]').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -1532,7 +1767,7 @@ function renderSignalSheet() {
         <div class="mono-spec">Float64 Internal • ${s.eqEnabled ? 'Active DSP' : 'Bypass'}</div>
         <div class="detail-row">
           <strong>Equalizer</strong>
-          ${s.eqEnabled ? `Graphic 10-band (${escapeHtml(EQ_PRESETS[s.eqPreset]?.name || 'Custom')})` : 'Bypassed (Flat)'}
+          ${s.eqEnabled ? `15-band AutoEQ (${escapeHtml(EQ_PRESETS[s.eqPreset]?.name || 'Custom')})` : 'Bypassed (Flat)'}
           <strong>Spatial / Dolby</strong>
           ${spatialName} (Width ${s.spatialWidth}% · Room ${s.roomSize}%)
           <strong>Tone &amp; Warmth</strong>
