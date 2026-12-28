@@ -74,6 +74,7 @@ const state = {
   shuffle: false,
   repeat: false,
   activeYtId: OFFICIAL_YOUTUBE_VIDEOS[0].id,
+  showPreviews: false,
   signalSheetOpen: false,
   sleepTimerMin: 0,
   sleepTimeoutId: null,
@@ -189,12 +190,12 @@ async function performSearch(query, language = state.selectedLanguage, switchVie
     state.officialPreviews = res.officialPreviews || [];
     state.onlineTracks = res.all || [];
 
-    // On initial boot before the user plays anything, default the player to the first REAL song (not a synth test tone)
-    if (!engine.isInitialized && state.onlineTracks.length > 0 && state.currentTrack?.isShowcase) {
+    // On initial boot before the user plays anything, default the player to the first FULL-LENGTH song (not 30s preview)
+    if (!engine.isInitialized && (state.fullTracks.length > 0 || state.onlineTracks.length > 0) && state.currentTrack?.isShowcase) {
       const firstReal = state.fullTracks[0] || state.officialPreviews[0];
       state.currentTrack = firstReal;
-      state.duration = firstReal.duration || 30;
-      state.queue = [...state.onlineTracks];
+      state.duration = firstReal.duration || 180;
+      state.queue = state.fullTracks.length ? [...state.fullTracks] : [...state.onlineTracks];
       updateAmbient();
       renderPlayerBar();
     }
@@ -586,43 +587,26 @@ function renderDiscoverView() {
     <section style="display:flex;flex-direction:column;gap:14px">
       <div class="section-head">
         <div>
-          <h3>Full-Length Songs (${state.selectedLanguage === 'All' ? 'Telugu & Global' : state.selectedLanguage})</h3>
-          <div class="section-sub">Real full-length ad-free MP3 streams via Audius — routed through 10-band EQ &amp; Dolby Atmos 7.1.4</div>
+          <h3>Full-Length Songs (${state.selectedLanguage === 'All' ? 'Telugu & Global' : state.selectedLanguage}) · Start to End</h3>
+          <div class="section-sub">${fullTracks.length} real full-length MP3 songs (1.5–15 min) via Audius — routed through 10-band EQ &amp; Dolby Atmos 7.1.4</div>
         </div>
         <a class="btn-subtle" href="https://www.youtube.com/results?search_query=${encodeURIComponent(
-          (LANGUAGE_SEARCH_SEEDS[state.selectedLanguage] || 'AR Rahman Telugu') + ' official audio'
-        )}" target="_blank" rel="noopener noreferrer">${ICONS.youtube}<span>YouTube Official</span></a>
+          (LANGUAGE_SEARCH_SEEDS[state.selectedLanguage] || 'telugu') + ' full song official audio'
+        )}" target="_blank" rel="noopener noreferrer">${ICONS.youtube}<span>Full Songs on YouTube</span></a>
       </div>
       ${
         state.onlineLoading
-          ? `<div class="panel" style="align-items:center;padding:30px;color:var(--text-secondary)">Loading real full-length ${escapeHtml(state.selectedLanguage)} songs...</div>`
+          ? `<div class="panel" style="align-items:center;padding:30px;color:var(--text-secondary)">Loading full-length ${escapeHtml(state.selectedLanguage)} songs...</div>`
           : fullTracks.length
-            ? `<div class="track-grid">${fullTracks.slice(0, 8).map((t) => renderTrackCard(t, 'online')).join('')}</div>`
-            : `<div class="panel" style="padding:20px;color:var(--text-secondary)">No full-length Audius tracks matched this filter yet — try searching a song/genre above or browse Official Previews below.</div>`
-      }
-    </section>
-
-    <section style="display:flex;flex-direction:column;gap:14px">
-      <div class="section-head">
-        <div>
-          <h3>Official Catalog Songs (Real Vocals · 30s Preview)</h3>
-          <div class="section-sub">A.R. Rahman, Anirudh, Sid Sriram, Arijit Singh, Yoasobi &amp; more via iTunes — click YouTube icon for full video</div>
-        </div>
-        <button class="btn-subtle" id="openNowPlayingLink">Open Visualizer</button>
-      </div>
-      ${
-        state.onlineLoading
-          ? `<div class="panel" style="align-items:center;padding:30px;color:var(--text-secondary)">Loading official catalog songs...</div>`
-          : officialPreviews.length
-            ? `<div class="track-grid">${officialPreviews.slice(0, 12).map((t) => renderTrackCard(t, 'online')).join('')}</div>`
-            : `<div class="panel" style="padding:20px;color:var(--text-secondary)">${escapeHtml(state.onlineError || 'Search any song above to explore millions of Indian, English, Japanese, Telugu & Tamil tracks.')}</div>`
+            ? `<div class="track-grid">${fullTracks.slice(0, 20).map((t) => renderTrackCard(t, 'online')).join('')}</div>`
+            : `<div class="panel" style="padding:20px;color:var(--text-secondary)">No full-length Audius tracks matched this query — try searching another language/artist above or play full official songs in the YouTube Official tab.</div>`
       }
     </section>
 
     <section class="dropzone" id="localDropzone">
       <div class="dropzone-info">
         <h4>Drop your own FLAC, WAV, ALAC, MP3 or M4A files</h4>
-        <p>Full-length lossless playback routed straight through the 64-bit DSP &amp; Dolby Atmos engine. 100% private in your browser — never uploaded.</p>
+        <p>Full-length start-to-end lossless playback routed straight through the 64-bit DSP &amp; Dolby Atmos engine. 100% private in your browser — never uploaded.</p>
       </div>
       <button class="btn-primary" id="dropzoneBrowseBtn">${ICONS.upload}<span>Browse Local Music</span></button>
     </section>
@@ -631,7 +615,7 @@ function renderDiscoverView() {
       <div class="section-head">
         <div>
           <h3>Official YouTube Music Videos (Full Length · Legal Embed)</h3>
-          <div class="section-sub">Play official Telugu, Tamil, Hindi, English &amp; Japanese music videos right inside Swara Atmos</div>
+          <div class="section-sub">Play full start-to-end official Telugu, Tamil, Hindi, English &amp; Japanese music videos right inside Swara Atmos</div>
         </div>
         <button class="btn-subtle" id="openYtTabBtn">${ICONS.youtube}<span>Open Player</span></button>
       </div>
@@ -650,30 +634,56 @@ function renderDiscoverView() {
         ).join('')}
       </div>
     </section>
+
+    ${
+      officialPreviews.length
+        ? `<section style="display:flex;flex-direction:column;gap:14px">
+            <div class="section-head">
+              <div>
+                <h3>30-Second Label Previews (iTunes Optional)</h3>
+                <div class="section-sub">Apple limits iTunes API streams to 30 seconds — click the YouTube icon on any card for the full song</div>
+              </div>
+              <button class="btn-subtle" id="togglePreviewsBtn">${state.showPreviews ? 'Hide 30s Previews' : `Show ${officialPreviews.length} Previews`}</button>
+            </div>
+            ${
+              state.showPreviews
+                ? `<div class="track-grid">${officialPreviews.slice(0, 12).map((t) => renderTrackCard(t, 'online')).join('')}</div>`
+                : ''
+            }
+          </section>`
+        : ''
+    }
   `;
 }
 
 function renderSearchView() {
+  const fullTracks = state.fullTracks || [];
+  const officialPreviews = state.officialPreviews || [];
+  const visible = state.showPreviews ? [...fullTracks, ...officialPreviews] : fullTracks;
+
   return `
     ${renderTopbar()}
     ${renderLangStrip()}
     <section style="display:flex;flex-direction:column;gap:14px">
       <div class="section-head">
         <div>
-          <h3>Search Results ${state.searchQuery ? `for “${escapeHtml(state.searchQuery)}”` : ''}</h3>
-          <div class="section-sub">Showing ${state.onlineTracks.length} official ad-free song previews · click the YouTube icon on any track for full official video</div>
+          <h3>Full-Length Results ${state.searchQuery ? `for “${escapeHtml(state.searchQuery)}”` : ''}</h3>
+          <div class="section-sub">Showing ${fullTracks.length} full start-to-end MP3 songs (1.5–15 min)${state.showPreviews ? ` + ${officialPreviews.length} 30s previews` : ''}</div>
         </div>
-        <a class="btn-subtle" href="https://www.youtube.com/results?search_query=${encodeURIComponent(
-          (state.searchQuery || 'AR Rahman Telugu') + ' official'
-        )}" target="_blank" rel="noopener noreferrer">${ICONS.youtube}<span>Open in YouTube</span></a>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn-subtle" id="togglePreviewsBtn">${state.showPreviews ? 'Full Songs Only' : `Include 30s Previews (${officialPreviews.length})`}</button>
+          <a class="btn-subtle" href="https://www.youtube.com/results?search_query=${encodeURIComponent(
+            (state.searchQuery || 'telugu') + ' full song official'
+          )}" target="_blank" rel="noopener noreferrer">${ICONS.youtube}<span>Full Song on YouTube</span></a>
+        </div>
       </div>
 
       ${
         state.onlineLoading
-          ? `<div class="panel" style="align-items:center;padding:36px;color:var(--text-secondary)">Searching catalog...</div>`
-          : state.onlineTracks.length
-            ? `<div class="track-list">${state.onlineTracks.map((t) => renderTrackRow(t, 'online')).join('')}</div>`
-            : `<div class="panel" style="padding:26px;color:var(--text-secondary)">${escapeHtml(state.onlineError || 'Type any song, movie, or artist above (e.g. "AR Rahman Telugu", "Anirudh", "Yoasobi", "Arijit Singh", "Hans Zimmer").')}</div>`
+          ? `<div class="panel" style="align-items:center;padding:36px;color:var(--text-secondary)">Searching full-length catalog...</div>`
+          : visible.length
+            ? `<div class="track-list">${visible.map((t) => renderTrackRow(t, 'online')).join('')}</div>`
+            : `<div class="panel" style="padding:26px;color:var(--text-secondary)">${escapeHtml(state.onlineError || 'No full-length Audius tracks matched. Tap "Full Song on YouTube" above or toggle "Include 30s Previews".')}</div>`
       }
     </section>
   `;
@@ -974,7 +984,10 @@ function renderYouTubeView() {
                 <h3 style="font-size:18px;font-weight:800">${escapeHtml(active.title)}</h3>
                 <p style="font-size:13px;color:var(--text-secondary)">${escapeHtml(active.artist)} · ${escapeHtml(active.channel)}</p>
               </div>
-              <span class="status-chip good">${ICONS.shield}<span>Official Embed · Safe</span></span>
+              <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+                <span class="status-chip good">${ICONS.shield}<span>Official Embed · Safe</span></span>
+                <a class="btn-subtle" href="https://www.youtube.com/watch?v=${encodeURIComponent(active.id)}" target="_blank" rel="noopener noreferrer">${ICONS.youtube}<span>Open Full Video on YouTube</span></a>
+              </div>
             </div>`
           : ''
       }
@@ -1033,6 +1046,12 @@ function wireMainEvents(root) {
   // Prevent track card click when tapping external YouTube link inside card
   root.querySelectorAll('.track-footer a').forEach((a) => {
     a.addEventListener('click', (e) => e.stopPropagation());
+  });
+
+  // Toggle 30-sec iTunes previews visibility
+  root.querySelector('#togglePreviewsBtn')?.addEventListener('click', () => {
+    state.showPreviews = !state.showPreviews;
+    renderMain();
   });
 
   // Official YouTube navigation & paste-URL handlers

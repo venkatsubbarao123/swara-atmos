@@ -21,7 +21,7 @@ const COUNTRY_BY_LANG = {
 
 const AUDIUS_APP = 'SwaraAtmos';
 
-export async function searchAudiusFullTracks(query, language = 'All', limit = 16) {
+export async function searchAudiusFullTracks(query, language = 'All', limit = 28) {
   const q = String(query || '').trim().slice(0, 100);
   const url = q
     ? `https://api.audius.co/v1/tracks/search?query=${encodeURIComponent(q)}&limit=${limit}&app_name=${AUDIUS_APP}`
@@ -32,7 +32,7 @@ export async function searchAudiusFullTracks(query, language = 'All', limit = 16
   const json = await res.json();
 
   return (json.data || [])
-    .filter((item) => item && item.id && item.title && item.duration >= 45 && item.duration <= 900)
+    .filter((item) => item && item.id && item.title && item.duration >= 90 && item.duration <= 900)
     .map((item) => {
       const art =
         item.artwork?.['480x480'] ||
@@ -44,7 +44,7 @@ export async function searchAudiusFullTracks(query, language = 'All', limit = 16
         id: `audius-${item.id}`,
         title: item.title,
         artist: item.user?.name || 'Independent Artist',
-        album: item.genre || 'Full-Length Stream',
+        album: item.genre || 'Full-Length Song',
         language:
           language === 'All'
             ? inferLanguage({ primaryGenreName: item.genre, trackName: item.title, artistName: item.user?.name })
@@ -52,16 +52,16 @@ export async function searchAudiusFullTracks(query, language = 'All', limit = 16
         duration: Math.round(item.duration || 180),
         artwork: art,
         audioUrl: `https://api.audius.co/v1/tracks/${encodeURIComponent(item.id)}/stream?app_name=${AUDIUS_APP}`,
-        codecLabel: 'MP3 Full Track → Float64 DSP',
-        badge: 'FULL TRACK',
+        codecLabel: `MP3 Full Song (${formatTime(item.duration)}) → DSP`,
+        badge: 'FULL SONG',
         sourceType: 'audius',
         genre: item.genre || 'Music',
         isOnline: true,
         lyrics: [
           { t: 0, text: `${item.title}` },
-          { t: 10, text: `${item.user?.name || 'Artist'} · Full-Length Stream (${formatTime(item.duration)})` },
+          { t: 10, text: `${item.user?.name || 'Artist'} · Full Start-to-End Song (${formatTime(item.duration)})` },
           { t: 22, text: 'Streamed via Audius Open API · Enhanced with 10-Band EQ & Dolby Atmos 7.1.4' },
-          { t: 36, text: 'Drop your own FLAC/WAV files anytime for uncompressed studio lossless playback.' }
+          { t: 36, text: 'Drop your own FLAC/WAV/MP3 files anytime for uncompressed studio lossless playback.' }
         ]
       });
     })
@@ -116,8 +116,8 @@ export async function searchItunesSongs(query, language = 'All', limit = 20) {
  */
 export async function searchOnlineSongs(query, language = 'All') {
   const [audiusRes, itunesRes] = await Promise.allSettled([
-    searchAudiusFullTracks(query, language, 12),
-    searchItunesSongs(query, language, 20)
+    searchAudiusFullTracks(query, language, 28),
+    searchItunesSongs(query, language, 16)
   ]);
 
   const fullTracks = audiusRes.status === 'fulfilled' ? audiusRes.value : [];

@@ -20,12 +20,12 @@ export const LANGUAGE_SEARCH_SEEDS = {
   All: 'telugu',
   Telugu: 'telugu',
   Tamil: 'tamil',
-  Hindi: 'arijit singh',
-  English: 'the weeknd',
-  Japanese: 'yoasobi',
+  Hindi: 'bollywood',
+  English: 'english pop',
+  Japanese: 'japanese',
   Malayalam: 'malayalam',
   Kannada: 'kannada',
-  Korean: 'newjeans'
+  Korean: 'kpop'
 };
 
 export const OFFICIAL_YOUTUBE_VIDEOS = [
